@@ -44,7 +44,9 @@ struct LocalizationTests {
 
     @Test("every ui string has a translation in every language")
     func uiStrings() throws {
+        // interpolated keys, which the scan can't see
         let keys = try keysUsedInSources()
+            .union(["%lld selected", "%lld of %lld", "Open with %@"])
         #expect(keys.count > 20)
 
         for table in try tables() where table.language != "en" {

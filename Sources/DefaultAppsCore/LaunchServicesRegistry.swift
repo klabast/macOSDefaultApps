@@ -12,6 +12,10 @@ public struct LaunchServicesRegistry: HandlerRegistry {
         UTType(filenameExtension: ext)?.identifier
     }
 
+    public func isValidType(_ uti: String) -> Bool {
+        UTType(uti) != nil
+    }
+
     public func defaultApplication(forType uti: String) -> AppInfo? {
         guard let type = UTType(uti) else { return nil }
         return NSWorkspace.shared.urlForApplication(toOpen: type).flatMap(appInfo(at:))

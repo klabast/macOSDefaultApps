@@ -1,3 +1,4 @@
+import AppKit
 import DefaultAppsCore
 import SwiftUI
 
@@ -14,12 +15,52 @@ struct TargetLabel: View {
     }
 }
 
+struct RowCheckbox: View {
+    let store: AppStore
+    let target: QueryTarget
+
+    var body: some View {
+        Toggle(
+            target.displayString,
+            isOn: Binding(
+                get: { store.checked.contains(target) },
+                set: { store.setChecked($0, target, extend: NSEvent.modifierFlags.contains(.shift)) })
+        )
+        .toggleStyle(.checkbox)
+        .labelsHidden()
+    }
+}
+
+/// Covers the rows on screen only; ticked rows hidden by the filter keep their state.
+struct GroupCheckbox: View {
+    let store: AppStore
+    let label: String
+    let entries: [SnapshotEntry]
+
+    var body: some View {
+        let targets = entries.map(\.target)
+        let all = targets.allSatisfy(store.checked.contains)
+        let any = targets.contains(where: store.checked.contains)
+        // two sources that disagree draw the mixed state
+        Toggle(
+            sources: [all, any].map { state in
+                Binding(get: { state }, set: { store.setChecked($0, targets) })
+            },
+            isOn: \.self
+        ) {
+            Text(label)
+        }
+        .toggleStyle(.checkbox)
+    }
+}
+
 struct TypeRow: View {
     let store: AppStore
     let entry: SnapshotEntry
 
     var body: some View {
         HStack(spacing: 12) {
+            RowCheckbox(store: store, target: entry.target)
             TargetLabel(target: entry.target)
             Spacer(minLength: 16)
             if store.busy.contains(entry.target.displayString) {
@@ -43,6 +84,7 @@ struct AppEntryRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
+            RowCheckbox(store: store, target: entry.target)
             TargetLabel(target: entry.target)
             Spacer(minLength: 16)
             if let current = entry.result.defaultApp {

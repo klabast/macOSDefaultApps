@@ -2,6 +2,7 @@
 /// Faked in tests; the real adapter is `LaunchServicesRegistry`.
 public protocol HandlerRegistry: Sendable {
     func typeIdentifier(forExtension ext: String) -> String?
+    func isValidType(_ uti: String) -> Bool
     func defaultApplication(forType uti: String) -> AppInfo?
     func applications(forType uti: String) -> [AppInfo]
     func defaultApplication(forScheme scheme: String) -> AppInfo?

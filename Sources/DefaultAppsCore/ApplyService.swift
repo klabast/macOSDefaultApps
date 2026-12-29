@@ -66,25 +66,31 @@ public struct ApplyService: Sendable {
     }
 
     public func apply(_ plan: [PlannedChange]) async -> [AppliedChange] {
-        let set = SetService(registry: registry, writer: writer)
         var results: [AppliedChange] = []
         for planned in plan {
-            let outcome: ApplyOutcome
-            switch planned.action {
-            case .missingApp:
-                outcome = .skippedMissingApp
-            case .unchanged:
-                outcome = .unchanged
-            case .change(_, let app):
-                do {
-                    try await set.setDefault(app, for: planned.line.target)
-                    outcome = .applied
-                } catch {
-                    outcome = .failed(String(describing: error))
-                }
-            }
-            results.append(AppliedChange(line: planned.line, outcome: outcome))
+            results.append(await apply(planned))
         }
         return results
+    }
+
+    /// One step of a plan, for callers that report progress or stop midway.
+    /// Returns only once the user has answered any consent dialog.
+    public func apply(_ planned: PlannedChange) async -> AppliedChange {
+        let outcome: ApplyOutcome
+        switch planned.action {
+        case .missingApp:
+            outcome = .skippedMissingApp
+        case .unchanged:
+            outcome = .unchanged
+        case .change(_, let app):
+            do {
+                try await SetService(registry: registry, writer: writer)
+                    .setDefault(app, for: planned.line.target)
+                outcome = .applied
+            } catch {
+                outcome = .failed(String(describing: error))
+            }
+        }
+        return AppliedChange(line: planned.line, outcome: outcome)
     }
 }
