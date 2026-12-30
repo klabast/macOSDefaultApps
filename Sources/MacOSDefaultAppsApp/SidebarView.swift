@@ -11,6 +11,7 @@ struct SidebarView: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
+            .modifier(FillWidth())
             .padding(10)
 
             List(selection: $store.selection) {
@@ -33,6 +34,17 @@ struct SidebarView: View {
                     }
                 }
             }
+        }
+    }
+}
+
+// segmented pickers hug their labels when built with the macos 27 sdk
+private struct FillWidth: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 26, *) {
+            content.buttonSizing(.flexible)
+        } else {
+            content
         }
     }
 }

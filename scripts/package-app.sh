@@ -9,6 +9,8 @@ cd "$(dirname "$0")/.."
 VERSION="${1:-$(sed -n 's/.*current = "\(.*\)".*/\1/p' Sources/DefaultAppsCore/Version.swift)}"
 SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 ARCHS=(--arch arm64 --arch x86_64)
+MIN_OS=15.0
+SDK="$(xcrun --sdk macosx --show-sdk-version)"
 
 swift build -c release "${ARCHS[@]}" --product macOSDefaultApps
 swift build -c release "${ARCHS[@]}" --product mda
@@ -18,7 +20,10 @@ APP="build/macOSDefaultApps.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
-cp "$BIN/macOSDefaultApps" "$APP/Contents/MacOS/"
+# swiftpm in xcode 27 stamps the deployment target as the sdk version, which
+# makes macos run the app in its pre-26 look. restamp before signing.
+vtool -set-build-version macos "$MIN_OS" "$SDK" -replace \
+	-output "$APP/Contents/MacOS/macOSDefaultApps" "$BIN/macOSDefaultApps"
 # mda rides along: inside Contents/MacOS its Bundle.main is the .app, so it
 # finds the catalog in Contents/Resources. the cask symlinks it onto the PATH.
 cp "$BIN/mda" "$APP/Contents/MacOS/"
@@ -46,7 +51,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 	<key>CFBundleShortVersionString</key><string>${VERSION}</string>
 	<key>CFBundleVersion</key><string>${VERSION}</string>
 	<key>CFBundleIconFile</key><string>AppIcon</string>
-	<key>LSMinimumSystemVersion</key><string>15.0</string>
+	<key>LSMinimumSystemVersion</key><string>${MIN_OS}</string>
 	<key>NSHighResolutionCapable</key><true/>
 	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
 	<key>CFBundleDevelopmentRegion</key><string>en</string>
