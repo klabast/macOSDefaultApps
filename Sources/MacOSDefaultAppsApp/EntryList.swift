@@ -4,6 +4,7 @@ import SwiftUI
 // not a List: SwiftUI's table bridging logs a reentrancy warning, promised to
 // become an assert, once a List holds more than about a hundred rows
 struct EntryList<Row: View>: View {
+    let store: AppStore
     let groups: [FamilyGroup]
     var headers = true
     @ViewBuilder let row: (SnapshotEntry) -> Row
@@ -20,16 +21,18 @@ struct EntryList<Row: View>: View {
                                 .padding(.leading, 16)
                         }
                     } header: {
-                        if headers {
-                            Text(tKey(group.name))
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, 16)
-                                .padding(.top, 14)
-                                .padding(.bottom, 6)
-                                .background(.background)
-                        }
+                        GroupCheckbox(
+                            store: store,
+                            label: headers ? tKey(group.name) : t("Select All"),
+                            entries: group.entries
+                        )
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 16)
+                        .padding(.top, headers ? 14 : 8)
+                        .padding(.bottom, 6)
+                        .background(.background)
                     }
                 }
             }

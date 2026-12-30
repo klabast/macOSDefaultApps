@@ -1,4 +1,4 @@
-public enum QueryTarget: Equatable, Sendable {
+public enum QueryTarget: Hashable, Sendable {
     case fileExtension(String)
     case contentType(String)
     case scheme(String)

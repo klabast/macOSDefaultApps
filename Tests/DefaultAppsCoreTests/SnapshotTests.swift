@@ -101,4 +101,18 @@ struct SnapshotTests {
                 result: QueryResult(defaultApp: nil, candidates: []))
         ])
     }
+
+    @Test("coverage lists partial matches, widest first, then by name")
+    func coverage() {
+        let a = app("a", "Alpha"), b = app("b", "beta"), c = app("c", "Gamma")
+        let entries = [[c, b], [c, a], [c]].enumerated().map { index, apps in
+            SnapshotEntry(
+                family: "f", target: .fileExtension("e\(index)"),
+                result: QueryResult(defaultApp: apps[0], candidates: apps))
+        }
+
+        #expect(entries.appCoverage() == [
+            AppCoverage(app: c, count: 3), AppCoverage(app: a, count: 1), AppCoverage(app: b, count: 1),
+        ])
+    }
 }

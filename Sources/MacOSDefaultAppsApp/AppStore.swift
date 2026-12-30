@@ -27,6 +27,7 @@ final class AppStore {
     private(set) var snapshot = Snapshot(entries: []) {
         didSet {
             apps = snapshot.apps()
+            checked.formIntersection(snapshot.entries.map(\.target))
             refilter()
         }
     }
@@ -38,7 +39,15 @@ final class AppStore {
     private(set) var visibleApps: [AppInfo] = []
     private(set) var apps: [AppInfo] = []
     var errorMessage: String?
-    var selection: SidebarItem? = .allTypes
+    var selection: SidebarItem? = .allTypes {
+        didSet {
+            // "Make Default" means a different app now
+            if mode == .byApp, selection != oldValue { clearChecked() }
+        }
+    }
+    /// Rows ticked for a bulk change. Survives filtering and switching family.
+    private(set) var checked: Set<QueryTarget> = []
+    private var checkAnchor: QueryTarget?
     private(set) var busy: Set<String> = []
     private(set) var loading = false
     private var reloadGeneration = 0
@@ -46,6 +55,7 @@ final class AppStore {
     var mode: Mode = .byType {
         didSet {
             guard mode != oldValue else { return }
+            clearChecked()
             selection = mode == .byType ? .allTypes : apps.first.map { .app($0.bundleID) }
         }
     }
@@ -53,7 +63,14 @@ final class AppStore {
     struct Preview {
         let title: String
         let plan: [PlannedChange]
-        var results: [AppliedChange]?
+        /// Ticked rows rather than a preset; what succeeds gets unticked.
+        var fromChecked = false
+        var phase = Phase.ready
+        var stopping = false
+        /// In plan order, so the row being applied is `results.count`.
+        var results: [AppliedChange] = []
+
+        enum Phase { case ready, running, finished }
     }
 
     private(set) var presetNames: [String] = []
@@ -186,17 +203,72 @@ final class AppStore {
         do {
             let spec = try ApplySpec.parse(text)
             let plan = ApplyService(registry: registry, writer: writer).plan(spec)
-            preview = Preview(title: title, plan: plan, results: nil)
+            preview = Preview(title: title, plan: plan)
         } catch {
             errorMessage = String(describing: error)
         }
     }
 
     func confirmApply() async {
-        guard let plan = preview?.plan else { return }
-        let results = await ApplyService(registry: registry, writer: writer).apply(plan)
-        preview?.results = results
+        guard let running = preview, running.phase == .ready else { return }
+        preview?.phase = .running
+        let service = ApplyService(registry: registry, writer: writer)
+        for planned in running.plan {
+            if preview?.stopping == true { break }
+            let result = await service.apply(planned)
+            preview?.results.append(result)
+            if running.fromChecked, [.applied, .unchanged].contains(result.outcome) {
+                checked.remove(planned.line.target)
+            }
+        }
+        preview?.phase = .finished
         await reload()
+    }
+
+    /// Takes effect after the current change: a consent dialog that is
+    /// already open can't be withdrawn.
+    func stopApply() {
+        preview?.stopping = true
+    }
+
+    // MARK: ticked rows
+
+    var checkedEntries: [SnapshotEntry] {
+        snapshot.entries.filter { checked.contains($0.target) }
+    }
+
+    /// With `extend` (shift-click), every row between the last clicked one
+    /// and this one takes the new state.
+    func setChecked(_ on: Bool, _ target: QueryTarget, extend: Bool = false) {
+        let rows = detailEntries.map(\.target)
+        if extend, let anchor = checkAnchor.flatMap(rows.firstIndex(of:)),
+            let clicked = rows.firstIndex(of: target) {
+            setChecked(on, rows[min(anchor, clicked)...max(anchor, clicked)])
+        } else {
+            setChecked(on, [target])
+        }
+        checkAnchor = target
+    }
+
+    func setChecked(_ on: Bool, _ targets: some Sequence<QueryTarget>) {
+        if on { checked.formUnion(targets) } else { checked.subtract(targets) }
+    }
+
+    func clearChecked() {
+        checked = []
+        checkAnchor = nil
+    }
+
+    func beginPreviewChecked(bundleID: String) {
+        var seen: Set<QueryTarget> = []
+        let targets = checkedEntries.map(\.target).filter { seen.insert($0).inserted }
+        guard !targets.isEmpty else { return }
+        let name = registry.application(withBundleID: bundleID)?.name ?? bundleID
+        preview = Preview(
+            title: String(localized: "Open with \(name)", bundle: .module),
+            plan: ApplyService(registry: registry, writer: writer)
+                .plan(ApplySpec(bundleID: bundleID, targets: targets)),
+            fromChecked: true)
     }
 
     /// Presets carry the curated catalog only, same as `mda save`. The

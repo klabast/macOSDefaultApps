@@ -262,4 +262,105 @@ struct AppStoreTests {
         #expect(store.presetNames == ["work"])
         #expect(store.preview?.plan.map(\.action) == [.change(from: xcode, to: textEdit), .missingApp])
     }
+
+    // MARK: ticked rows
+
+    let md = QueryTarget.fileExtension("md")
+    let ipynb = QueryTarget.fileExtension("ipynb")
+
+    @Test("ticks survive filtering and switching family, not switching mode or app")
+    func checkedLifetime() async {
+        let store = makeStore(registry: registry)
+        await store.reload()
+        store.setChecked(true, md)
+        store.filter = "ipynb"
+        store.selection = .family(Catalog.discoveredTypesFamily)
+        store.setChecked(true, ipynb)
+        #expect(store.checked == [md, ipynb])
+
+        store.filter = ""
+        store.mode = .byApp
+        #expect(store.checked.isEmpty)
+
+        store.setChecked(true, md)
+        store.selection = .app("com.apple.dt.Xcode")
+        #expect(store.checked.isEmpty)
+    }
+
+    @Test("shift-click covers the rows in between, both ways and for unticking")
+    func checkedRange() async {
+        let store = makeStore(registry: registry)
+        await store.reload()
+        let rows = store.detailEntries.map(\.target)
+
+        store.setChecked(true, rows[5])
+        store.setChecked(true, rows[2], extend: true)
+        #expect(store.checked == Set(rows[2...5]))
+
+        store.setChecked(false, rows[4], extend: true)
+        #expect(store.checked == [rows[5]])
+    }
+
+    @Test("a range whose start is filtered away ticks only the clicked row")
+    func checkedRangeHiddenAnchor() async {
+        let store = makeStore(registry: registry)
+        await store.reload()
+        store.setChecked(true, md)
+        store.filter = "ipynb"
+
+        store.setChecked(true, ipynb, extend: true)
+
+        #expect(store.checked == [md, ipynb])
+    }
+
+    @Test("a bulk change previews first, then writes and unticks what is settled")
+    func bulkApply() async {
+        var registry = registry
+        registry.defaultByType["dyn.ipynb"] = textEdit
+        let writer = FakeWriter()
+        let store = makeStore(registry: registry, writer: writer)
+        await store.reload()
+        store.setChecked(true, [md, ipynb])
+
+        store.beginPreviewChecked(bundleID: "com.apple.TextEdit")
+        #expect(store.preview?.plan.map(\.action) == [.change(from: xcode, to: textEdit), .unchanged(textEdit)])
+        #expect(writer.typeCalls.isEmpty)
+
+        await store.confirmApply()
+        #expect(writer.typeCalls.map(\.uti) == ["net.daringfireball.markdown"])
+        #expect(store.preview?.results.map(\.outcome) == [.applied, .unchanged])
+        #expect(store.preview?.phase == .finished)
+        #expect(store.checked.isEmpty)
+    }
+
+    @Test("what failed stays ticked for a retry")
+    func bulkFailure() async {
+        let writer = FakeWriter()
+        writer.error = SetError.systemRefused("declined")
+        let store = makeStore(registry: registry, writer: writer)
+        await store.reload()
+        store.setChecked(true, [md, ipynb])
+
+        store.beginPreviewChecked(bundleID: "com.apple.TextEdit")
+        await store.confirmApply()
+
+        #expect(store.preview?.results.count == 2, "a refusal does not end the loop")
+        #expect(store.checked == [md, ipynb])
+    }
+
+    @Test("stop lets the current change finish and leaves the rest ticked")
+    func bulkStop() async {
+        let writer = FakeWriter()
+        let store = makeStore(registry: registry, writer: writer)
+        await store.reload()
+        store.setChecked(true, [md, ipynb])
+        store.beginPreviewChecked(bundleID: "com.apple.TextEdit")
+        writer.onWrite = { await store.stopApply() }
+
+        await store.confirmApply()
+
+        #expect(writer.typeCalls.map(\.uti) == ["net.daringfireball.markdown"])
+        #expect(store.preview?.phase == .finished)
+        #expect(store.checked == [ipynb])
+    }
 }

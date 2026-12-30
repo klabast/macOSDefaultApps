@@ -62,4 +62,9 @@ public struct ApplySpec: Equatable, Sendable {
     init(lines: [ApplyLine]) {
         self.lines = lines
     }
+
+    /// One app for many targets.
+    public init(bundleID: String, targets: [QueryTarget]) {
+        self.init(lines: targets.map { ApplyLine(bundleID: bundleID, target: $0) })
+    }
 }
