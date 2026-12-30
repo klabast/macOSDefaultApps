@@ -11,24 +11,19 @@ SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 ARCHS=(--arch arm64 --arch x86_64)
 MIN_OS=15.0
 SDK="$(xcrun --sdk macosx --show-sdk-version)"
-# swiftpm in xcode 27 stamps the deployment target as the sdk version, which
-# makes macos run the app in its pre-26 compatibility look
-STAMP=(-Xlinker -platform_version -Xlinker macos -Xlinker "$MIN_OS" -Xlinker "$SDK")
 
-swift build -c release "${ARCHS[@]}" --product macOSDefaultApps "${STAMP[@]}"
-swift build -c release "${ARCHS[@]}" --product mda "${STAMP[@]}"
-BIN="$(swift build -c release "${ARCHS[@]}" "${STAMP[@]}" --show-bin-path)"
-
-if vtool -show-build "$BIN/macOSDefaultApps" | awk -v want="$SDK" '$1 == "sdk" && $2 != want { bad = 1 } END { exit !bad }'; then
-	echo "error: binary is not stamped with sdk $SDK" >&2
-	exit 1
-fi
+swift build -c release "${ARCHS[@]}" --product macOSDefaultApps
+swift build -c release "${ARCHS[@]}" --product mda
+BIN="$(swift build -c release "${ARCHS[@]}" --show-bin-path)"
 
 APP="build/macOSDefaultApps.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
-cp "$BIN/macOSDefaultApps" "$APP/Contents/MacOS/"
+# swiftpm in xcode 27 stamps the deployment target as the sdk version, which
+# makes macos run the app in its pre-26 look. restamp before signing.
+vtool -set-build-version macos "$MIN_OS" "$SDK" -replace \
+	-output "$APP/Contents/MacOS/macOSDefaultApps" "$BIN/macOSDefaultApps"
 # mda rides along: inside Contents/MacOS its Bundle.main is the .app, so it
 # finds the catalog in Contents/Resources. the cask symlinks it onto the PATH.
 cp "$BIN/mda" "$APP/Contents/MacOS/"
