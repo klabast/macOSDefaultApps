@@ -25,9 +25,16 @@ struct DetailView: View {
         .navigationTitle(title)
         .toolbar {
             ToolbarItem {
-                PresetsMenu(store: store)
+                Toggle(t("Select"), systemImage: "checklist", isOn: $store.selecting)
+                    .help(t("Select"))
             }
             // otherwise macos 26+ merges neighbours into one glass capsule
+            if #available(macOS 26, *) {
+                ToolbarSpacer(.fixed)
+            }
+            ToolbarItem {
+                PresetsMenu(store: store)
+            }
             if #available(macOS 26, *) {
                 ToolbarSpacer(.fixed)
             }
@@ -40,7 +47,12 @@ struct DetailView: View {
         .onReceive(NotificationCenter.default.publisher(for: .focusFilter)) { _ in
             filterFocused = true
         }
-        .safeAreaInset(edge: .bottom) { StatusBar(store: store) }
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 0) {
+                if store.selecting { BulkBar(store: store) }
+                StatusBar(store: store)
+            }
+        }
     }
 
     private var title: String {
@@ -57,11 +69,11 @@ struct TypeEntriesList: View {
 
     var body: some View {
         if case .family(let name) = store.selection {
-            EntryList(groups: [FamilyGroup(name: name, entries: store.detailEntries)], headers: false) {
+            EntryList(store: store, groups: [FamilyGroup(name: name, entries: store.detailEntries)], headers: false) {
                 TypeRow(store: store, entry: $0)
             }
         } else {
-            EntryList(groups: store.detailEntries.groupedByFamily()) {
+            EntryList(store: store, groups: store.detailEntries.groupedByFamily()) {
                 TypeRow(store: store, entry: $0)
             }
         }
@@ -73,8 +85,52 @@ struct AppEntriesList: View {
     let app: AppInfo
 
     var body: some View {
-        EntryList(groups: [FamilyGroup(name: app.bundleID, entries: store.detailEntries)], headers: false) {
+        EntryList(store: store, groups: [FamilyGroup(name: app.bundleID, entries: store.detailEntries)], headers: false) {
             AppEntryRow(store: store, app: app, entry: $0)
+        }
+    }
+}
+
+struct BulkBar: View {
+    let store: AppStore
+
+    @State private var open = false
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Text(String(localized: "\(store.checked.count) selected", bundle: .module))
+            Spacer()
+            Button(t("Cancel")) { store.selecting = false }
+                .keyboardShortcut(.cancelAction)
+            if store.mode == .byApp, let app = store.selectedApp {
+                Button(t("Make Default")) { store.beginPreviewChecked(bundleID: app.bundleID) }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(store.checked.isEmpty)
+            } else {
+                Button(t("Open with…")) { open.toggle() }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(store.checked.isEmpty)
+                    .popover(isPresented: $open, arrowEdge: .top) { picker }
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.bar)
+        .overlay(alignment: .top) { Divider() }
+    }
+
+    private var picker: some View {
+        let entries = store.checkedEntries
+        return AppPicker(
+            store: store,
+            choices: entries.appCoverage().map { coverage in
+                AppPicker.Choice(
+                    app: coverage.app,
+                    detail: String(localized: "\(coverage.count) of \(entries.count)", bundle: .module))
+            }
+        ) { bundleID in
+            open = false
+            store.beginPreviewChecked(bundleID: bundleID)
         }
     }
 }

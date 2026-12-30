@@ -68,7 +68,10 @@ struct PreviewSheet: View {
                 Divider()
                 List {
                     ForEach(Array(preview.plan.enumerated()), id: \.offset) { index, planned in
-                        PlanRow(planned: planned, outcome: preview.results?[index].outcome)
+                        PlanRow(
+                            planned: planned,
+                            outcome: index < preview.results.count ? preview.results[index].outcome : nil,
+                            running: preview.phase == .running && index == preview.results.count)
                     }
                 }
                 Divider()
@@ -76,6 +79,7 @@ struct PreviewSheet: View {
             }
         }
         .frame(width: 520, height: 440)
+        .interactiveDismissDisabled(store.preview?.phase == .running)
     }
 
     private func footer(_ preview: AppStore.Preview) -> some View {
@@ -96,12 +100,16 @@ struct PreviewSheet: View {
                 .foregroundStyle(.secondary)
             }
             Spacer()
-            if preview.results == nil {
+            switch preview.phase {
+            case .ready:
                 Button(t("Cancel")) { store.preview = nil }
                 Button(t("Apply")) { Task { await store.confirmApply() } }
                     .buttonStyle(.borderedProminent)
                     .disabled(changes == 0)
-            } else {
+            case .running:
+                Button(t("Stop")) { store.stopApply() }
+                    .disabled(preview.stopping)
+            case .finished:
                 Button(t("Done")) { store.preview = nil }
                     .buttonStyle(.borderedProminent)
             }
@@ -113,6 +121,7 @@ struct PreviewSheet: View {
 struct PlanRow: View {
     let planned: PlannedChange
     let outcome: ApplyOutcome?
+    var running = false
 
     var body: some View {
         HStack(spacing: 10) {
@@ -137,7 +146,7 @@ struct PlanRow: View {
         case .failed(let reason):
             Image(systemName: "xmark.circle.fill").foregroundStyle(.red).help(reason)
         case nil:
-            EmptyView()
+            if running { ProgressView().controlSize(.small) }
         }
     }
 

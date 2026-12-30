@@ -21,6 +21,20 @@ public struct SetService: Sendable {
         self.writer = writer
     }
 
+    /// Checks everything that can be known before writing, so a typo in the
+    /// last of many targets doesn't leave the first ones changed.
+    public func validate(bundleID: String, targets: [QueryTarget]) throws -> AppInfo {
+        guard let app = registry.application(withBundleID: bundleID) else {
+            throw SetError.unknownApplication(bundleID)
+        }
+        for target in targets {
+            if case .type(let uti) = try registry.resolve(target), !registry.isValidType(uti) {
+                throw SetError.systemRefused("invalid UTI '\(uti)'")
+            }
+        }
+        return app
+    }
+
     public func setDefault(bundleID: String, for target: QueryTarget) async throws -> AppInfo {
         guard let app = registry.application(withBundleID: bundleID) else {
             throw SetError.unknownApplication(bundleID)

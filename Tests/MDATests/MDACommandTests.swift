@@ -95,4 +95,18 @@ struct MDACommandTests {
         #expect(run.status == 1)
         #expect(run.stderr.lowercased().contains("no restore point"))
     }
+
+    @Test("set checks the app and every target before touching anything")
+    func setValidatesFirst() throws {
+        let unknownApp = try mda("set", "com.example.not-installed", "md", "json")
+        #expect(unknownApp.status == 1)
+        #expect(unknownApp.stderr.contains("no installed application"))
+
+        // unknown app as well, so this can never write even if the check regresses
+        let badTarget = try mda("set", "com.example.not-installed", "md", ":")
+        #expect(badTarget.status != 0)
+        #expect(badTarget.stderr.contains("':' is not a valid"))
+
+        #expect(FileManager.default.fileExists(atPath: state.path) == false)
+    }
 }

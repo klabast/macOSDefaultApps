@@ -68,4 +68,23 @@ struct SetServiceTests {
         }
         #expect(writer.typeCalls.isEmpty)
     }
+
+    @Test("validation rejects a bad target among good ones, and an unknown app")
+    func validation() throws {
+        let editor = app("com.example.editor", "Editor")
+        var registry = FakeRegistry()
+        registry.appsByBundleID[editor.bundleID] = editor
+        registry.typesByExtension["md"] = "net.daringfireball.markdown"
+        registry.invalidTypes = ["no.such.type"]
+        let service = SetService(registry: registry, writer: FakeWriter())
+
+        #expect(try service.validate(bundleID: editor.bundleID, targets: [.fileExtension("md")]) == editor)
+        #expect(throws: SetError.systemRefused("invalid UTI 'no.such.type'")) {
+            try service.validate(
+                bundleID: editor.bundleID, targets: [.fileExtension("md"), .contentType("no.such.type")])
+        }
+        #expect(throws: SetError.unknownApplication("com.nope")) {
+            try service.validate(bundleID: "com.nope", targets: [.fileExtension("md")])
+        }
+    }
 }

@@ -53,3 +53,10 @@
 "At launch the app can ask GitHub for the latest release. Nothing else is sent. You can change this in Settings." = "Al iniciar, la app puede consultar a GitHub la última versión. No se envía nada más. Puedes cambiarlo en Ajustes.";
 "Check GitHub for updates at launch" = "Buscar actualizaciones en GitHub al iniciar";
 "Installed with Homebrew: brew upgrade updates the app." = "Instalada con Homebrew: brew upgrade actualiza la app.";
+"%lld selected" = "%lld seleccionados";
+"Open with…" = "Abrir con…";
+"Open with %@" = "Abrir con %@";
+"%lld of %lld" = "%lld de %lld";
+"Select" = "Seleccionar";
+"Select All" = "Seleccionar todo";
+"Stop" = "Detener";

@@ -84,7 +84,31 @@ public struct FamilyGroup: Equatable, Sendable {
     }
 }
 
+/// How many entries of a set an app can already handle.
+public struct AppCoverage: Equatable, Sendable {
+    public let app: AppInfo
+    public let count: Int
+
+    public init(app: AppInfo, count: Int) {
+        self.app = app
+        self.count = count
+    }
+}
+
 extension Array where Element == SnapshotEntry {
+    /// Every app that handles at least one entry, widest coverage first.
+    public func appCoverage() -> [AppCoverage] {
+        var counts: [String: Int] = [:]
+        for entry in self {
+            for app in entry.result.allApps { counts[app.bundleID, default: 0] += 1 }
+        }
+        // apps() is sorted by name, and ties keep that order
+        return Snapshot(entries: self).apps().enumerated()
+            .map { (offset: $0.offset, coverage: AppCoverage(app: $0.element, count: counts[$0.element.bundleID] ?? 0)) }
+            .sorted { ($1.coverage.count, $0.offset) < ($0.coverage.count, $1.offset) }
+            .map(\.coverage)
+    }
+
     public func groupedByFamily() -> [FamilyGroup] {
         var order: [String] = []
         var byName: [String: [SnapshotEntry]] = [:]

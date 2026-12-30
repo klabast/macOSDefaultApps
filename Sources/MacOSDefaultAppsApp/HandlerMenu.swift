@@ -9,20 +9,6 @@ struct HandlerMenu: View {
     let entry: SnapshotEntry
 
     @State private var open = false
-    @State private var query = ""
-    @FocusState private var searchFocused: Bool
-
-    private var candidates: [AppInfo] {
-        entry.result.candidates.sorted { $0.name.lowercased() < $1.name.lowercased() }
-    }
-
-    private var filtered: [AppInfo] {
-        let needle = query.trimmingCharacters(in: .whitespaces).lowercased()
-        guard !needle.isEmpty else { return candidates }
-        return candidates.filter {
-            $0.name.lowercased().contains(needle) || $0.bundleID.lowercased().contains(needle)
-        }
-    }
 
     var body: some View {
         Button {
@@ -41,10 +27,47 @@ struct HandlerMenu: View {
             }
         }
         .buttonStyle(.plain)
-        .popover(isPresented: $open, arrowEdge: .bottom) { picker }
+        .popover(isPresented: $open, arrowEdge: .bottom) {
+            AppPicker(
+                store: store,
+                choices: entry.result.candidates
+                    .sorted { $0.name.lowercased() < $1.name.lowercased() }
+                    .map { AppPicker.Choice(app: $0, isDefault: $0 == entry.result.defaultApp) }
+            ) { bundleID in
+                open = false
+                Task { await store.setDefault(bundleID, for: entry.target) }
+            }
+        }
+    }
+}
+
+/// Filterable app list with an "Other…" escape hatch; the popover content for
+/// one row and for the bulk bar.
+struct AppPicker: View {
+    struct Choice {
+        let app: AppInfo
+        var isDefault = false
+        var detail: String?
     }
 
-    private var picker: some View {
+    let store: AppStore
+    let choices: [Choice]
+    /// Gets the bundle id, and has to close the popover.
+    let choose: (String) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var query = ""
+    @FocusState private var searchFocused: Bool
+
+    private var filtered: [Choice] {
+        let needle = query.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !needle.isEmpty else { return choices }
+        return choices.filter {
+            $0.app.name.lowercased().contains(needle) || $0.app.bundleID.lowercased().contains(needle)
+        }
+    }
+
+    var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 4) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
@@ -56,7 +79,7 @@ struct HandlerMenu: View {
                         guard !query.trimmingCharacters(in: .whitespaces).isEmpty,
                             let first = filtered.first
                         else { return }
-                        choose(first)
+                        choose(first.app.bundleID)
                     }
             }
             .padding(8)
@@ -65,12 +88,9 @@ struct HandlerMenu: View {
 
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 1) {
-                    ForEach(filtered, id: \.bundleID) { app in
-                        CandidateRow(
-                            app: app,
-                            isDefault: app == entry.result.defaultApp
-                        ) {
-                            choose(app)
+                    ForEach(filtered, id: \.app.bundleID) { choice in
+                        CandidateRow(choice: choice) {
+                            choose(choice.app.bundleID)
                         }
                     }
                 }
@@ -91,13 +111,8 @@ struct HandlerMenu: View {
         }
     }
 
-    private func choose(_ app: AppInfo) {
-        open = false
-        Task { await store.setDefault(app.bundleID, for: entry.target) }
-    }
-
     private func chooseOther() {
-        open = false
+        dismiss()
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.application]
         panel.directoryURL = URL(filePath: "/Applications")
@@ -108,13 +123,12 @@ struct HandlerMenu: View {
                 localized: "'\(url.lastPathComponent)' has no bundle identifier", bundle: .module)
             return
         }
-        Task { await store.setDefault(bundleID, for: entry.target) }
+        choose(bundleID)
     }
 }
 
 private struct CandidateRow: View {
-    let app: AppInfo
-    let isDefault: Bool
+    let choice: AppPicker.Choice
     let action: () -> Void
 
     @State private var hovered = false
@@ -122,10 +136,13 @@ private struct CandidateRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                AppIcon(url: app.url, size: 18)
-                Text(app.name).lineLimit(1)
+                AppIcon(url: choice.app.url, size: 18)
+                Text(choice.app.name).lineLimit(1)
                 Spacer(minLength: 8)
-                if isDefault {
+                if let detail = choice.detail {
+                    Text(detail).font(.caption).foregroundStyle(.secondary)
+                }
+                if choice.isDefault {
                     Image(systemName: "checkmark").font(.caption).foregroundStyle(.secondary)
                 }
             }

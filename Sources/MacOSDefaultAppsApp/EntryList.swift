@@ -4,6 +4,7 @@ import SwiftUI
 // not a List: SwiftUI's table bridging logs a reentrancy warning, promised to
 // become an assert, once a List holds more than about a hundred rows
 struct EntryList<Row: View>: View {
+    let store: AppStore
     let groups: [FamilyGroup]
     var headers = true
     @ViewBuilder let row: (SnapshotEntry) -> Row
@@ -20,13 +21,13 @@ struct EntryList<Row: View>: View {
                                 .padding(.leading, 16)
                         }
                     } header: {
-                        if headers {
-                            Text(tKey(group.name))
+                        if headers || store.selecting {
+                            header(group)
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.secondary)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.horizontal, 16)
-                                .padding(.top, 14)
+                                .padding(.top, headers ? 14 : 8)
                                 .padding(.bottom, 6)
                                 .background(.background)
                         }
@@ -36,5 +37,15 @@ struct EntryList<Row: View>: View {
         }
         // same fill as the pinned headers, or they show up as darker bands
         .background(.background)
+    }
+
+    @ViewBuilder
+    private func header(_ group: FamilyGroup) -> some View {
+        let label = headers ? tKey(group.name) : t("Select All")
+        if store.selecting {
+            GroupCheckbox(store: store, label: label, entries: group.entries)
+        } else {
+            Text(label)
+        }
     }
 }

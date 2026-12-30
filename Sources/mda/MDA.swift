@@ -17,11 +17,15 @@ struct TargetArgument: ParsableArguments {
     var target: String
 
     func parsed() throws -> QueryTarget {
-        guard let parsed = QueryTarget.parse(target) else {
-            throw ValidationError("'\(target)' is not a valid extension, UTI, or scheme.")
-        }
-        return parsed
+        try parseTarget(target)
     }
+}
+
+private func parseTarget(_ raw: String) throws -> QueryTarget {
+    guard let parsed = QueryTarget.parse(raw) else {
+        throw ValidationError("'\(raw)' is not a valid extension, UTI, or scheme.")
+    }
+    return parsed
 }
 
 struct Get: ParsableCommand {
@@ -61,19 +65,32 @@ struct List: ParsableCommand {
 struct SetDefault: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "set",
-        abstract: "Set the default handler. May trigger a consent dialog for http/https."
+        abstract: "Set the default handler for one or more targets. May trigger a consent dialog for http/https."
     )
 
     @Argument(help: "Bundle id of the handler app (e.g. com.apple.Safari).")
     var bundleID: String
 
-    @OptionGroup var target: TargetArgument
+    @Argument(help: "File extensions (md, .md), UTIs (public.html), or URL schemes (mailto:).")
+    var targets: [String]
 
     func run() async throws {
-        recordRestorePoint()
+        let parsed = try targets.map(parseTarget)
         let service = SetService(registry: LaunchServicesRegistry(), writer: LaunchServicesWriter())
-        let app = try await service.setDefault(bundleID: bundleID, for: target.parsed())
-        print("\(target.target) -> \(line(for: app))")
+        let app = try service.validate(bundleID: bundleID, targets: parsed)
+        recordRestorePoint()
+
+        var failed = false
+        for (raw, target) in zip(targets, parsed) {
+            do {
+                try await service.setDefault(app, for: target)
+                print("\(raw) -> \(line(for: app))")
+            } catch where targets.count > 1 {
+                fputs("\(raw): \(error)\n", stderr)
+                failed = true
+            }
+        }
+        if failed { throw ExitCode(1) }
     }
 }
 

@@ -3,6 +3,7 @@ import Foundation
 
 public struct FakeRegistry: HandlerRegistry {
     public var typesByExtension: [String: String] = [:]
+    public var invalidTypes: Set<String> = []
     public var defaultByType: [String: AppInfo] = [:]
     public var appsByType: [String: [AppInfo]] = [:]
     public var defaultByScheme: [String: AppInfo] = [:]
@@ -12,6 +13,7 @@ public struct FakeRegistry: HandlerRegistry {
     public init() {}
 
     public func typeIdentifier(forExtension ext: String) -> String? { typesByExtension[ext] }
+    public func isValidType(_ uti: String) -> Bool { !invalidTypes.contains(uti) }
     public func defaultApplication(forType uti: String) -> AppInfo? { defaultByType[uti] }
     public func applications(forType uti: String) -> [AppInfo] { appsByType[uti] ?? [] }
     public func defaultApplication(forScheme scheme: String) -> AppInfo? { defaultByScheme[scheme] }
@@ -45,6 +47,10 @@ public final class CountingRegistry: HandlerRegistry, @unchecked Sendable {
     public func typeIdentifier(forExtension ext: String) -> String? {
         typeIdentifierCalls += 1
         return inner.typeIdentifier(forExtension: ext)
+    }
+
+    public func isValidType(_ uti: String) -> Bool {
+        inner.isValidType(uti)
     }
 
     public func defaultApplication(forType uti: String) -> AppInfo? {

@@ -53,3 +53,10 @@
 "At launch the app can ask GitHub for the latest release. Nothing else is sent. You can change this in Settings." = "启动时，应用可以向 GitHub 查询最新版本，不会发送其他任何内容。可在“设置”中更改。";
 "Check GitHub for updates at launch" = "启动时在 GitHub 上检查更新";
 "Installed with Homebrew: brew upgrade updates the app." = "通过 Homebrew 安装：brew upgrade 会更新此应用。";
+"%lld selected" = "已选择 %lld 项";
+"Open with…" = "打开方式…";
+"Open with %@" = "用 %@ 打开";
+"%lld of %lld" = "%lld / %lld";
+"Select" = "选择";
+"Select All" = "全选";
+"Stop" = "停止";
