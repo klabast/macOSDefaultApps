@@ -2,7 +2,8 @@ import DefaultAppsCore
 import SwiftUI
 
 struct DetailView: View {
-    let store: AppStore
+    @Bindable var store: AppStore
+    @FocusState private var filterFocused: Bool
 
     var body: some View {
         Group {
@@ -26,12 +27,18 @@ struct DetailView: View {
             ToolbarItem {
                 PresetsMenu(store: store)
             }
-            ToolbarItem {
-                FilterField(store: store)
+            // otherwise macos 26+ merges neighbours into one glass capsule
+            if #available(macOS 26, *) {
+                ToolbarSpacer(.fixed)
             }
             ToolbarItem {
                 Button(t("Reload"), systemImage: "arrow.clockwise") { Task { await store.reload() } }
             }
+        }
+        .searchable(text: $store.filter, placement: .toolbar, prompt: Text(t("Filter")))
+        .searchFocused($filterFocused)
+        .onReceive(NotificationCenter.default.publisher(for: .focusFilter)) { _ in
+            filterFocused = true
         }
         .safeAreaInset(edge: .bottom) { StatusBar(store: store) }
     }

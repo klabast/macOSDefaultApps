@@ -10,8 +10,9 @@ struct ContentView: View {
         // strand the detail view without context — keep it locked open.
         NavigationSplitView(columnVisibility: .constant(.all)) {
             SidebarView(store: store)
-                .navigationSplitViewColumnWidth(min: 220, ideal: 280)
                 .toolbar(removing: .sidebarToggle)
+                // must come last: toolbar(removing:) on top of it drops the width on macos 27
+                .navigationSplitViewColumnWidth(min: 220, ideal: 280)
         } detail: {
             DetailView(store: store)
         }
@@ -74,9 +75,6 @@ struct ContentView: View {
             Task { await store.reload() }
         }
         .frame(minWidth: 720, minHeight: 460)
-        .onReceive(NotificationCenter.default.publisher(for: .focusFilter)) { _ in
-            focusFilterField()
-        }
         .onReceive(NotificationCenter.default.publisher(for: .reloadSnapshot)) { _ in
             Task { await store.reload() }
         }

@@ -34,5 +34,7 @@ struct EntryList<Row: View>: View {
                 }
             }
         }
+        // same fill as the pinned headers, or they show up as darker bands
+        .background(.background)
     }
 }
