@@ -25,9 +25,16 @@ struct DetailView: View {
         .navigationTitle(title)
         .toolbar {
             ToolbarItem {
-                PresetsMenu(store: store)
+                Toggle(t("Select"), systemImage: "checklist", isOn: $store.selecting)
+                    .help(t("Select"))
             }
             // otherwise macos 26+ merges neighbours into one glass capsule
+            if #available(macOS 26, *) {
+                ToolbarSpacer(.fixed)
+            }
+            ToolbarItem {
+                PresetsMenu(store: store)
+            }
             if #available(macOS 26, *) {
                 ToolbarSpacer(.fixed)
             }
@@ -42,7 +49,7 @@ struct DetailView: View {
         }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 0) {
-                if !store.checked.isEmpty { BulkBar(store: store) }
+                if store.selecting { BulkBar(store: store) }
                 StatusBar(store: store)
             }
         }
@@ -93,13 +100,16 @@ struct BulkBar: View {
         HStack(spacing: 12) {
             Text(String(localized: "\(store.checked.count) selected", bundle: .module))
             Spacer()
-            Button(t("Clear")) { store.clearChecked() }
+            Button(t("Cancel")) { store.selecting = false }
+                .keyboardShortcut(.cancelAction)
             if store.mode == .byApp, let app = store.selectedApp {
                 Button(t("Make Default")) { store.beginPreviewChecked(bundleID: app.bundleID) }
                     .buttonStyle(.borderedProminent)
+                    .disabled(store.checked.isEmpty)
             } else {
                 Button(t("Open with…")) { open.toggle() }
                     .buttonStyle(.borderedProminent)
+                    .disabled(store.checked.isEmpty)
                     .popover(isPresented: $open, arrowEdge: .top) { picker }
             }
         }

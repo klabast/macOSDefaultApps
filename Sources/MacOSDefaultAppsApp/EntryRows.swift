@@ -60,7 +60,7 @@ struct TypeRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            RowCheckbox(store: store, target: entry.target)
+            if store.selecting { RowCheckbox(store: store, target: entry.target) }
             TargetLabel(target: entry.target)
             Spacer(minLength: 16)
             if store.busy.contains(entry.target.displayString) {
@@ -84,7 +84,7 @@ struct AppEntryRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            RowCheckbox(store: store, target: entry.target)
+            if store.selecting { RowCheckbox(store: store, target: entry.target) }
             TargetLabel(target: entry.target)
             Spacer(minLength: 16)
             if let current = entry.result.defaultApp {

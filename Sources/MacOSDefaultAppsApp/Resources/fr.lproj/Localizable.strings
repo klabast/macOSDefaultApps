@@ -57,6 +57,6 @@
 "Open with…" = "Ouvrir avec…";
 "Open with %@" = "Ouvrir avec %@";
 "%lld of %lld" = "%lld sur %lld";
-"Clear" = "Effacer la sélection";
+"Select" = "Sélectionner";
 "Select All" = "Tout sélectionner";
 "Stop" = "Arrêter";

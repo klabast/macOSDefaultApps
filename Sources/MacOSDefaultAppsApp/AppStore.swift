@@ -45,6 +45,10 @@ final class AppStore {
             if mode == .byApp, selection != oldValue { clearChecked() }
         }
     }
+    /// Checkboxes only show while this is on; leaving drops the ticks.
+    var selecting = false {
+        didSet { if !selecting { clearChecked() } }
+    }
     /// Rows ticked for a bulk change. Survives filtering and switching family.
     private(set) var checked: Set<QueryTarget> = []
     private var checkAnchor: QueryTarget?
@@ -222,6 +226,7 @@ final class AppStore {
             }
         }
         preview?.phase = .finished
+        if running.fromChecked, checked.isEmpty { selecting = false }
         await reload()
     }
 

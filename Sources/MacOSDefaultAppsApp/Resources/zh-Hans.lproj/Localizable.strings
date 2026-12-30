@@ -57,6 +57,6 @@
 "Open with…" = "打开方式…";
 "Open with %@" = "用 %@ 打开";
 "%lld of %lld" = "%lld / %lld";
-"Clear" = "清除选择";
+"Select" = "选择";
 "Select All" = "全选";
 "Stop" = "停止";

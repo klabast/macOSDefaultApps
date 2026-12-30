@@ -320,6 +320,7 @@ struct AppStoreTests {
         let writer = FakeWriter()
         let store = makeStore(registry: registry, writer: writer)
         await store.reload()
+        store.selecting = true
         store.setChecked(true, [md, ipynb])
 
         store.beginPreviewChecked(bundleID: "com.apple.TextEdit")
@@ -331,6 +332,19 @@ struct AppStoreTests {
         #expect(store.preview?.results.map(\.outcome) == [.applied, .unchanged])
         #expect(store.preview?.phase == .finished)
         #expect(store.checked.isEmpty)
+        #expect(!store.selecting, "nothing left to do")
+    }
+
+    @Test("leaving selection mode drops the ticks")
+    func leaveSelecting() async {
+        let store = makeStore(registry: registry)
+        await store.reload()
+        store.selecting = true
+        store.setChecked(true, [md, ipynb])
+
+        store.selecting = false
+
+        #expect(store.checked.isEmpty)
     }
 
     @Test("what failed stays ticked for a retry")
@@ -339,6 +353,7 @@ struct AppStoreTests {
         writer.error = SetError.systemRefused("declined")
         let store = makeStore(registry: registry, writer: writer)
         await store.reload()
+        store.selecting = true
         store.setChecked(true, [md, ipynb])
 
         store.beginPreviewChecked(bundleID: "com.apple.TextEdit")
@@ -346,6 +361,7 @@ struct AppStoreTests {
 
         #expect(store.preview?.results.count == 2, "a refusal does not end the loop")
         #expect(store.checked == [md, ipynb])
+        #expect(store.selecting)
     }
 
     @Test("stop lets the current change finish and leaves the rest ticked")

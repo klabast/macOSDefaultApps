@@ -12,7 +12,7 @@ Ships as a macOS app and a CLI (`mda`). Requires macOS 15+.
 
 - Browse types by family, or by app to see everything one app handles
 - Change a handler from the dropdown in each row, or pick any app via "Other…"
-- Tick several types, or a whole family, and give them all to one app at once
+- Select several types, or a whole family, and give them all to one app at once
 - Filter across extensions, UTIs and app names (⌘F)
 - Covers every type and URL scheme your installed apps declare
 - English, Deutsch, Français, Español, Italiano, Português, Nederlands, Polski, 简体中文

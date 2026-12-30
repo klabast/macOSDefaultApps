@@ -21,23 +21,31 @@ struct EntryList<Row: View>: View {
                                 .padding(.leading, 16)
                         }
                     } header: {
-                        GroupCheckbox(
-                            store: store,
-                            label: headers ? tKey(group.name) : t("Select All"),
-                            entries: group.entries
-                        )
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 16)
-                        .padding(.top, headers ? 14 : 8)
-                        .padding(.bottom, 6)
-                        .background(.background)
+                        if headers || store.selecting {
+                            header(group)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 16)
+                                .padding(.top, headers ? 14 : 8)
+                                .padding(.bottom, 6)
+                                .background(.background)
+                        }
                     }
                 }
             }
         }
         // same fill as the pinned headers, or they show up as darker bands
         .background(.background)
+    }
+
+    @ViewBuilder
+    private func header(_ group: FamilyGroup) -> some View {
+        let label = headers ? tKey(group.name) : t("Select All")
+        if store.selecting {
+            GroupCheckbox(store: store, label: label, entries: group.entries)
+        } else {
+            Text(label)
+        }
     }
 }
